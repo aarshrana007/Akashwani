@@ -1,0 +1,39 @@
+# XcodeGen spec for the Akashwani iPhone/iPad + Mac apps.  Generate the Xcode project with:  cd apple && xcodegen
+name: Akashwani
+options:
+  bundleIdPrefix: com.kapilghaloth
+  deploymentTarget:
+    iOS: "16.4"
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    PRODUCT_NAME: Akashwani
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: "" # pick your team in Xcode → Signing & Capabilities (a free Apple ID works for your own devices)
+targets:
+  Akashwani-iOS:
+    type: application
+    platform: iOS
+    sources: [Shared, iOS]
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kapilghaloth.akashwani
+        INFOPLIST_FILE: iOS/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  Akashwani-macOS:
+    type: application
+    platform: macOS
+    sources: [Shared, macOS]
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kapilghaloth.akashwani
+        INFOPLIST_FILE: macOS/Info.plist
+        CODE_SIGN_ENTITLEMENTS: macOS/Akashwani.entitlements
+        ENABLE_HARDENED_RUNTIME: YES

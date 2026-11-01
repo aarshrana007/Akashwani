@@ -71,6 +71,19 @@ ngrok http 4000          # prints https://xxxx.ngrok-free.app
 
 Stop everything: Ctrl+C in both windows, then `docker compose down` in `backend`.
 
+## Mac (server)
+- `brew install node livekit ngrok`, then double-click `backend/start.command` (starts LiveKit, the backend and ngrok; `stop.command` stops them).
+- `backend/create-desktop-app.command` puts an **Akashwani** start/stop button on the Desktop.
+
+## Apple apps (iPhone / iPad / Mac)
+`apple/` is a native shell (Swift + WKWebView) around the web app, so every web feature works in it and updates with the server.
+The app asks for the server address on first launch (change it later: Mac menu **Akashwani → Server Address… ⌘,**, or **Profile → Server…** in the app).
+- **Mac:** double-click `apple/build-mac.command` → builds with the Command Line Tools and installs `/Applications/Akashwani.app`. Default server `http://localhost:4000`. Closing the window keeps it running so calls still ring; ⌘Q quits.
+- **iPhone / iPad:** needs full **Xcode** (App Store). Open `apple/Akashwani.xcodeproj` → target **Akashwani-iOS** → Signing & Capabilities → pick your Team (a free Apple ID works for your own phone; TestFlight/App Store needs the $99/yr Developer Program) → plug in the phone → ▶ Run.
+  Use the **https** ngrok address as the server — iOS only allows camera/mic over HTTPS.
+- Project files are generated from `apple/project.yml` (`brew install xcodegen && cd apple && xcodegen`); icons from `backend/web/icon.svg` (`swift apple/make-icons.swift`).
+- Limitation: like the web app, it only receives calls while open (no push notifications when the app is fully closed).
+
 ## Notes
 - Phones must be on the same Wi-Fi as the laptop (media goes laptop ↔ phone directly; ngrok only carries signalling).
 - If PowerShell blocks start.ps1: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.

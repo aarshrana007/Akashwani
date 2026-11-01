@@ -1,0 +1,431 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		16E30DE4B239EB74929B0027 /* WebShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C17A4F0B8E31592BCBEF4A /* WebShell.swift */; };
+		3EF2EE57ABC0B6BC284A2939 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 6E633604144C0B382545F81F /* Assets.xcassets */; };
+		58E6487F57364A1735A4D0F4 /* WebShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C17A4F0B8E31592BCBEF4A /* WebShell.swift */; };
+		6AEE356095B19083025C433A /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72B3ECDD3F8D2E73B622253 /* App.swift */; };
+		80FE90B7BB4D84D02DE20F13 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = D1090A97AE8F4E03F8707BDC /* AppIcon.icns */; };
+		B43388AB2AF8DD84ED85A8F8 /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94DA3F3F75D629046179FDF8 /* Credentials.swift */; };
+		B6BC422E001D987FF03DD2D4 /* Credentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94DA3F3F75D629046179FDF8 /* Credentials.swift */; };
+		DBCEAB24DCD89CA6676FE669 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D8F387B0E68E45316FCBEE4 /* main.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1204B3B0A13EFD4E60D6910C /* Akashwani-iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "Akashwani-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6D8F387B0E68E45316FCBEE4 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		6E633604144C0B382545F81F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		70630A6069F3A754DE981EC6 /* Akashwani.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Akashwani.entitlements; sourceTree = "<group>"; };
+		839B453694E41723DFCBB8B6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		85F787CD0403FC14686F2A0B /* Akashwani-macOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Akashwani-macOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		94DA3F3F75D629046179FDF8 /* Credentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Credentials.swift; sourceTree = "<group>"; };
+		A6C17A4F0B8E31592BCBEF4A /* WebShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebShell.swift; sourceTree = "<group>"; };
+		A72B3ECDD3F8D2E73B622253 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		C39CDEF83E86FC7163E83E05 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		D1090A97AE8F4E03F8707BDC /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2498AB8FBE361CC2418FA4D6 = {
+			isa = PBXGroup;
+			children = (
+				6ADC5025E4C61FEA8F383B25 /* iOS */,
+				ED9A43CF547DA57A6DB4AAC2 /* macOS */,
+				B8C3F62FD3F6B4438B376CB9 /* Shared */,
+				853767FE2439BF1C0F362CC5 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6ADC5025E4C61FEA8F383B25 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				A72B3ECDD3F8D2E73B622253 /* App.swift */,
+				6E633604144C0B382545F81F /* Assets.xcassets */,
+				839B453694E41723DFCBB8B6 /* Info.plist */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		853767FE2439BF1C0F362CC5 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1204B3B0A13EFD4E60D6910C /* Akashwani-iOS.app */,
+				85F787CD0403FC14686F2A0B /* Akashwani-macOS.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B8C3F62FD3F6B4438B376CB9 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				94DA3F3F75D629046179FDF8 /* Credentials.swift */,
+				A6C17A4F0B8E31592BCBEF4A /* WebShell.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		ED9A43CF547DA57A6DB4AAC2 /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				70630A6069F3A754DE981EC6 /* Akashwani.entitlements */,
+				D1090A97AE8F4E03F8707BDC /* AppIcon.icns */,
+				C39CDEF83E86FC7163E83E05 /* Info.plist */,
+				6D8F387B0E68E45316FCBEE4 /* main.swift */,
+			);
+			path = macOS;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2E4AD2295AC715A8D22852ED /* Akashwani-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10B408162D9E7F70FE694EB4 /* Build configuration list for PBXNativeTarget "Akashwani-iOS" */;
+			buildPhases = (
+				60E67F592942E513814B4C30 /* Sources */,
+				0A192AB6AFF487FDDABB0607 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Akashwani-iOS";
+			packageProductDependencies = (
+			);
+			productName = "Akashwani-iOS";
+			productReference = 1204B3B0A13EFD4E60D6910C /* Akashwani-iOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		75C1ABB03E47A2ECE3C798B5 /* Akashwani-macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 36449D69A9F654B569E0C25D /* Build configuration list for PBXNativeTarget "Akashwani-macOS" */;
+			buildPhases = (
+				1A1EA977E27E158510F8FC4C /* Sources */,
+				8C45E90BBD9482A9E01E97F6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Akashwani-macOS";
+			packageProductDependencies = (
+			);
+			productName = "Akashwani-macOS";
+			productReference = 85F787CD0403FC14686F2A0B /* Akashwani-macOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EFC935248EA4E32319D1C265 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					2E4AD2295AC715A8D22852ED = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					75C1ABB03E47A2ECE3C798B5 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 3C9416D2E368640ED5744C0D /* Build configuration list for PBXProject "Akashwani" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 2498AB8FBE361CC2418FA4D6;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 853767FE2439BF1C0F362CC5 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2E4AD2295AC715A8D22852ED /* Akashwani-iOS */,
+				75C1ABB03E47A2ECE3C798B5 /* Akashwani-macOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0A192AB6AFF487FDDABB0607 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3EF2EE57ABC0B6BC284A2939 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8C45E90BBD9482A9E01E97F6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				80FE90B7BB4D84D02DE20F13 /* AppIcon.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1A1EA977E27E158510F8FC4C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B6BC422E001D987FF03DD2D4 /* Credentials.swift in Sources */,
+				16E30DE4B239EB74929B0027 /* WebShell.swift in Sources */,
+				DBCEAB24DCD89CA6676FE669 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		60E67F592942E513814B4C30 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6AEE356095B19083025C433A /* App.swift in Sources */,
+				B43388AB2AF8DD84ED85A8F8 /* Credentials.swift in Sources */,
+				58E6487F57364A1735A4D0F4 /* WebShell.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		09A0EE1EF9FBEE0DF107D1E7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kapilghaloth.akashwani;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		30407237CE0B264E29A9E5F6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = Akashwani;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		315D9E9635FB3E8BD635B000 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kapilghaloth.akashwani;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B66BA9B64AD384DC6794D52D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = macOS/Akashwani.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = macOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kapilghaloth.akashwani;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		CE1BAF576EF1E96D414518D4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = Akashwani;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		F576B35F4DAF8C4803736144 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = macOS/Akashwani.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = macOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kapilghaloth.akashwani;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		10B408162D9E7F70FE694EB4 /* Build configuration list for PBXNativeTarget "Akashwani-iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				315D9E9635FB3E8BD635B000 /* Debug */,
+				09A0EE1EF9FBEE0DF107D1E7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		36449D69A9F654B569E0C25D /* Build configuration list for PBXNativeTarget "Akashwani-macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B66BA9B64AD384DC6794D52D /* Debug */,
+				F576B35F4DAF8C4803736144 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3C9416D2E368640ED5744C0D /* Build configuration list for PBXProject "Akashwani" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				30407237CE0B264E29A9E5F6 /* Debug */,
+				CE1BAF576EF1E96D414518D4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EFC935248EA4E32319D1C265 /* Project object */;
+}

@@ -851,6 +851,7 @@ function closePlayer() { $('pv').pause(); $('pv').src = ''; $('player').classLis
 
 // ---------- start ----------
 if (navigator.mediaDevices?.getDisplayMedia) $('shareBtn').classList.add('cap');
+if (window.akashwaniApp) $('appServerBtn').classList.remove('hidden'); // running inside the iPhone/Mac app
 // Stay signed in: renew the sign-in (sliding 90 days) or, if this browser lost its saved login, restore it from the session cookie.
 function saveLogin(j) { token = j.token; me = j.user; localStorage.setItem('token', token); localStorage.setItem('me', JSON.stringify(me)); }
 (async () => {

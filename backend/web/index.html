@@ -243,7 +243,7 @@
     <div id="twofaBox"></div>
     <div style="margin-top:10px"><div class="muted small" style="margin-bottom:4px">Signed-in devices</div><div id="sessList"></div><button class="btn ghost" style="margin-top:6px" onclick="revokeAll()">Sign out everywhere else</button></div>
   </div>
-  <div class="actions"><button class="btn ghost" onclick="logout()">Sign out</button><button class="btn ghost" onclick="closeDlg('profileDlg')">Cancel</button><button class="btn" onclick="saveProfile()">Save</button></div>
+  <div class="actions"><button class="btn ghost hidden" id="appServerBtn" onclick="akashwaniApp.changeServer()" title="Change which Akashwani server this app connects to">Server…</button><button class="btn ghost" onclick="logout()">Sign out</button><button class="btn ghost" onclick="closeDlg('profileDlg')">Cancel</button><button class="btn" onclick="saveProfile()">Save</button></div>
 </div></div>
 
 <div class="overlay" id="recDlg"><div class="card">

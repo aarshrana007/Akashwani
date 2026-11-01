@@ -11,3 +11,6 @@ deploy/data/
 deploy/.env
 *.log
 .DS_Store
+apple/build/
+xcuserdata/
+!apple/iOS/
