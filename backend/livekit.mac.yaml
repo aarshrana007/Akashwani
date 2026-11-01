@@ -1,0 +1,15 @@
+# LiveKit for running natively on the Mac (brew install livekit) — same as livekit.yaml minus Docker's redis
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50050
+  use_external_ip: false
+keys:
+  devkey: secretsecretsecretsecret
+webhook:
+  api_key: devkey
+  urls:
+    - http://localhost:4000/webhooks/livekit
+logging:
+  level: info

@@ -9,3 +9,5 @@ android/
 files/
 deploy/data/
 deploy/.env
+*.log
+.DS_Store

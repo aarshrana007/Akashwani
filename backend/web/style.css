@@ -207,3 +207,20 @@ body.pip .controls{gap:8px;padding:8px}body.pip .controls button{width:40px;heig
 .cnotice .cav{width:30px;height:30px;border-radius:15px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
 @keyframes cnIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 #call.mini #callNotices,body.pip #callNotices{top:40px}#call.mini .cnotice,body.pip .cnotice{font-size:12px;padding:4px 10px 4px 4px}#call.mini .cnotice .cav{width:22px;height:22px;font-size:10px}
+/* participant tiles: initials until the camera is on */
+.tile .ph{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#1f3f66,#15243a)}
+.tile .ph .avatar{width:min(96px,38%);height:auto;aspect-ratio:1;font-size:clamp(16px,4vw,34px);transition:box-shadow .2s}
+.tile.cam.vid .ph{display:none}.tile.cam:not(.vid) video{display:none}
+.tile.cam.speaking{outline:3px solid var(--ok);outline-offset:-3px}.tile.cam.speaking .ph .avatar{box-shadow:0 0 0 4px var(--ok)}
+#grid:not(.stage){justify-content:center;align-content:center}
+#grid.stage .strip .tile .ph{place-items:start center;padding-top:12%}#grid.stage .strip .tile .ph .avatar{width:44px;font-size:15px}
+/* fit shared screen to window */
+.tile .fit{position:absolute;right:44px;top:8px;width:30px;height:30px;border-radius:15px;background:rgba(0,0,0,.55);color:#fff;font-size:15px;z-index:2}
+.tile.share:fullscreen,.tile.share:-webkit-full-screen{border-radius:0;width:100vw;height:100vh;background:#000}
+.tile.share:fullscreen video{object-fit:contain}
+.tile.share.maxi{position:fixed;inset:0;z-index:25;border-radius:0;aspect-ratio:auto;width:auto;height:auto}
+/* missed call entries */
+.calllog{align-self:center;display:flex;align-items:center;gap:8px;margin:6px auto;padding:7px 8px 7px 14px;border-radius:18px;background:var(--cream-2);color:var(--muted);font-size:13px}
+.calllog svg.i{width:16px;height:16px}.calllog.missed{color:var(--danger)}.calllog.missed span:not(.ts){font-weight:600}
+.calllog .ts{font-size:11px;opacity:.8}.calllog button{padding:4px 10px;border-radius:12px;background:#fff;color:var(--navy);font-size:12px;font-weight:600}
+.sub svg.i{width:14px;height:14px;vertical-align:-2px}.sub .missed{color:var(--danger)}

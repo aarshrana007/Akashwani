@@ -139,6 +139,7 @@ function connectSocket() {
   socket.on('read', ({ chatId, userId, messageId }) => { if (cur?.id === chatId) { const mem = cur.members.find(x => x.id === userId); if (mem) mem.last_read = Math.max(mem.last_read, messageId); renderSeen(); } });
   socket.on('typing', ({ chatId, userId, name, typing }) => { if (cur?.id !== chatId) return; if (typing) typers[userId] = name; else delete typers[userId]; renderTyping(); });
   socket.on('call:incoming', showIncoming);
+  socket.on('call:cancelled', ({ chatId }) => { if (incomingCall?.chatId === chatId) dismissIncoming(); });
   socket.on('admin:pending', () => { if (me.role === 'admin') { toast('New sign-up waiting for approval'); loadAdminBadge(); } });
   socket.on('call:declined', ({ by }) => toast(`${by} declined the call`));
   socket.on('call:state', ({ chatId, count }) => { const c = chats.find(x => x.id === chatId); if (c) { c.inCall = count; renderChats(); } if (cur?.id === chatId) refreshHeader(); });
@@ -223,7 +224,7 @@ function renderChats() {
     <div class="row${cur?.id === c.id ? ' on' : ''}" onclick="openChat(${c.id})">
       ${avatarHtml(c.name, c.color, { sq: c.kind === 'team', online: c.kind === 'dm' ? c.online : undefined, avatar: c.avatar })}
       <div class="grow"><div class="name">${esc(c.name)}${c.inCall ? ' <span class="badge" style="background:var(--ok)">● ' + c.inCall + ' in call</span>' : ''}</div>
-        <div class="sub">${c.status === 'pending' ? (c.requestedBy === me.id ? '<i>Request sent</i>' : '<b style="color:var(--saffron-2)">Message request</b>') : ''}${c.status === 'pending' ? ' · ' : ''}${c.last ? (c.last.deleted ? '<i>message deleted</i>' : esc((c.last.user_id === me.id ? 'You: ' : (c.kind === 'team' && c.last.user_name ? c.last.user_name + ': ' : '')) + (c.last.text || (c.last.duration ? '🎙 Voice note' : c.last.file_name ? '📎 ' + c.last.file_name : '')))) : (c.kind === 'team' ? c.members.length + ' members' : 'Say hi')}</div></div>
+        <div class="sub">${c.status === 'pending' ? (c.requestedBy === me.id ? '<i>Request sent</i>' : '<b style="color:var(--saffron-2)">Message request</b>') : ''}${c.status === 'pending' ? ' · ' : ''}${c.last ? (c.last.deleted ? '<i>message deleted</i>' : isCallLog(c.last.text) ? callLogPreview(c.last) : esc((c.last.user_id === me.id ? 'You: ' : (c.kind === 'team' && c.last.user_name ? c.last.user_name + ': ' : '')) + (c.last.text || (c.last.duration ? '🎙 Voice note' : c.last.file_name ? '📎 ' + c.last.file_name : '')))) : (c.kind === 'team' ? c.members.length + ' members' : 'Say hi')}</div></div>
       <div class="meta">${c.last ? fmtTime(c.last.ts) : ''}${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</div>
     </div>`).join('') : `<div class="empty">${filter === 'requests' ? 'No message requests.' : nReq && chats.length === nReq ? `${nReq} message request${nReq > 1 ? 's' : ''} waiting — see Requests.` : chats.length ? 'Nothing matches.' : (nav === 'teams' ? 'No teams yet.<br>Tap the pencil to create one.' : 'No chats yet.<br>Tap the pencil to start one.')}</div>`;
 }
@@ -307,6 +308,7 @@ function renderMsgs(scrollHard) {
   for (const m of msgs) {
     const day = fmtDay(m.ts); if (day !== lastDay) { html += `<div class="day">${day}</div>`; lastDay = day; }
     const mine = m.user_id === me.id;
+    if (!m.deleted && isCallLog(m.text)) { html += callLogHtml(m, mine); continue; }
     const rx = {}; for (const r of m.reactions || []) (rx[r.emoji] ||= []).push(r.user_id);
     let body = '';
     if (m.deleted) body = '<div class="t del">Message deleted</div>';
@@ -440,6 +442,18 @@ async function lookupEmail() {
     $('newFound').innerHTML = found.map(u => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0"><input type="checkbox" value="${u.id}" checked>${avatarHtml(u.name, u.color, { avatar: u.avatar })}<span>${esc(u.name)}</span></label>`).join('');
   } catch (e) { toast(e.message); }
 }
+// "📵 Missed video call" messages are posted by the server when a ring goes unanswered
+const isCallLog = (t) => /^📵 (Missed|Declined) (video|voice) call$/.test(t || '');
+const missedSvg = '<svg class="i"><use href="#i-missed"/></svg>';
+function callLogPreview(m) {
+  const video = m.text.includes('video'), mine = m.user_id === me.id;
+  return mine ? `${missedSvg} ${video ? 'Video' : 'Voice'} call · no answer` : `<span class="missed">${missedSvg} ${esc(m.text.slice(3))}</span>`;
+}
+function callLogHtml(m, mine) {
+  const video = m.text.includes('video'), what = m.text.slice(3);
+  const label = mine ? `${video ? 'Video' : 'Voice'} call · ${what.startsWith('Declined') ? 'declined' : 'no answer'}` : (cur?.kind === 'team' ? `${what} from ${esc(m.user_name)}` : what);
+  return `<div class="calllog${mine ? '' : ' missed'}" id="m${m.id}">${missedSvg}<span>${label}</span><span class="ts">${fmtTime(m.ts)}</span><button onclick="startCall(${m.chat_id}, true, ${video})">Call back</button></div>`;
+}
 function closeDlg(id) { $(id).classList.remove('on'); }
 async function createNew() {
   const ids = [...$('newPick').querySelectorAll('input:checked'), ...$('newFound').querySelectorAll('input:checked')].map(i => +i.value); const name = $('newTeamName').value.trim();
@@ -488,28 +502,66 @@ async function startCall(chatId, ringOthers, withVideo = true) {
     const { token: t, url } = await api(`/api/chats/${chatId}/call-token`);
     room = new LK.Room({ adaptiveStream: true, dynacast: true });
     room.on(LK.RoomEvent.TrackSubscribed, (track, pub, p) => attach(track, p, pub.source))
-        .on(LK.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(e => e.closest('.tile')?.remove()); applyLayout(); })
+        .on(LK.RoomEvent.TrackUnsubscribed, (track, pub, p) => detach(track, p, pub.source))
         .on(LK.RoomEvent.LocalTrackPublished, (pub) => pub.track?.kind === 'video' && attach(pub.track, room.localParticipant, pub.source))
-        .on(LK.RoomEvent.LocalTrackUnpublished, (pub) => { pub.track?.detach().forEach(e => e.closest('.tile')?.remove()); applyLayout(); })
-        .on(LK.RoomEvent.ParticipantConnected, (p) => { updateCount(); callNotice(p, true); }).on(LK.RoomEvent.ParticipantDisconnected, (p) => { updateCount(); callNotice(p, false); document.querySelectorAll(`audio[data-p="${p.identity}"]`).forEach(e => e.remove()); $('grid').querySelectorAll(`[data-p="${p.identity}"]`).forEach(e => e.remove()); applyLayout(); })
+        .on(LK.RoomEvent.LocalTrackUnpublished, (pub) => pub.track && detach(pub.track, room.localParticipant, pub.source))
+        .on(LK.RoomEvent.TrackMuted, (pub, p) => pub.source === LK.Track.Source.Camera && camTile(p).classList.remove('vid'))
+        .on(LK.RoomEvent.TrackUnmuted, (pub, p) => pub.source === LK.Track.Source.Camera && pub.track && attach(pub.track, p, pub.source))
+        .on(LK.RoomEvent.ActiveSpeakersChanged, (ps) => { const ids = new Set(ps.map(p => p.identity)); $('grid').querySelectorAll('.tile.cam').forEach(t => t.classList.toggle('speaking', ids.has(t.dataset.p))); })
+        .on(LK.RoomEvent.ParticipantConnected, (p) => { camTile(p); updateCount(); callNotice(p, true); })
+        .on(LK.RoomEvent.ParticipantDisconnected, (p) => { updateCount(); callNotice(p, false); document.querySelectorAll(`audio[data-p="${p.identity}"]`).forEach(e => e.remove()); $('grid').querySelectorAll(`[data-p="${p.identity}"]`).forEach(e => e.remove()); applyLayout(); })
         .on(LK.RoomEvent.AudioPlaybackStatusChanged, () => $('audioUnlock').classList.toggle('on', !room?.canPlaybackAudio))
         .on(LK.RoomEvent.DataReceived, (payload, p) => { try { onData(JSON.parse(new TextDecoder().decode(payload)), p); } catch {} })
         .on(LK.RoomEvent.Disconnected, (reason) => onDisconnected(reason, chatId, withVideo));
     await room.connect(url, t);
     if (!room.canPlaybackAudio) $('audioUnlock').classList.add('on'); // e.g. rejoined after a refresh: the browser needs one tap before it plays sound
+    camTile(room.localParticipant); room.remoteParticipants.forEach(p => camTile(p));
     if (withVideo) await room.localParticipant.enableCameraAndMicrophone().catch(e => toast('Camera/mic: ' + e.message));
     else { await room.localParticipant.setMicrophoneEnabled(true).catch(e => toast('Mic: ' + e.message)); $('camBtn').classList.remove('on'); $('camBtn').firstChild.textContent = '🚫'; }
     updateCount(); socket.emit('call:joined', { chatId }); reconnectTries = 0; setupAutoPip();
   } catch (e) { toast('Could not join: ' + e.message); endCall(); }
 }
+// Everyone gets a camera tile as soon as they join; it shows their initials until (and whenever) their camera is off
+const callPerson = (p) => [...(callChat?.members || []), ...people].find(m => String(m.id) === p.identity) || (p.isLocal ? me : {});
+function camTile(p) {
+  let tile = $('grid').querySelector(`.tile.cam[data-p="${p.identity}"]`); if (tile) return tile;
+  const who = callPerson(p), name = p.name || who.name || p.identity;
+  tile = $('grid').ownerDocument.createElement('div'); tile.className = 'tile cam' + (p.isLocal ? ' local' : ''); tile.dataset.p = p.identity;
+  tile.innerHTML = `<div class="ph">${avatarHtml(name, who.color, { avatar: who.avatar })}</div><div class="lbl">${esc(name)}${p.isLocal ? ' (you)' : ''}</div><div class="hand hidden">✋</div><button class="pin" title="Pin" onclick="togglePin(this, event)">📌</button>`;
+  ($('grid').querySelector('.strip') || $('grid')).appendChild(tile); applyLayout();
+  return tile;
+}
 function attach(track, p, source) {
   if (track.kind === 'audio') { const a = track.attach(); a.dataset.p = p.identity; document.body.appendChild(a); return; }
-  const share = source === LK.Track.Source.ScreenShare;
-  const tile = document.createElement('div'); tile.className = 'tile' + (p.isLocal ? ' local' : '') + (share ? ' share' : ' cam') + (share && p.isLocal ? ' selfshare' : ''); tile.dataset.p = p.identity;
+  if (source !== LK.Track.Source.ScreenShare) {
+    const tile = camTile(p); tile.querySelector('video')?.remove();
+    const v = track.attach(); v.setAttribute('playsinline', ''); tile.prepend(v); tile.classList.toggle('vid', !track.isMuted); return;
+  }
+  const tile = $('grid').ownerDocument.createElement('div'); tile.className = 'tile share' + (p.isLocal ? ' local selfshare' : ''); tile.dataset.p = p.identity;
   const v = track.attach(); v.setAttribute('playsinline', ''); tile.appendChild(v);
-  tile.insertAdjacentHTML('beforeend', `<div class="lbl">${share && p.isLocal ? 'You are sharing your screen' : esc(p.name || p.identity) + (p.isLocal ? ' (you)' : '') + (share ? ' — screen' : '')}</div><div class="hand hidden">✋</div>${share && p.isLocal ? '' : '<button class="pin" title="Pin" onclick="togglePin(this, event)">📌</button>'}`);
-  if (share) $('grid').prepend(tile); else $('grid').appendChild(tile);
-  if (share && !p.isLocal && layout === 'auto') applyLayout('stage'); else applyLayout();
+  tile.insertAdjacentHTML('beforeend', `<div class="lbl">${p.isLocal ? 'You are sharing your screen' : esc(p.name || p.identity) + ' — screen'}</div>${p.isLocal ? '' : '<button class="pin" title="Pin" onclick="togglePin(this, event)">📌</button><button class="fit" title="Fit to window (double-click)" onclick="fitShare(this, event)">⛶</button>'}`);
+  if (!p.isLocal) tile.ondblclick = () => fitShare(tile);
+  $('grid').prepend(tile);
+  if (!p.isLocal && layout === 'auto') applyLayout('stage'); else applyLayout();
+}
+function detach(track, p, source) {
+  track.detach(); // LiveKit may already have detached the element, so find tiles by participant
+  if (source === LK.Track.Source.ScreenShare) { $('grid').querySelectorAll(`.tile.share[data-p="${p.identity}"]`).forEach(t => t.remove()); exitShareFullscreen(); }
+  else if (track.kind === 'video') { const t = $('grid').querySelector(`.tile.cam[data-p="${p.identity}"]`); t?.querySelector('video')?.remove(); t?.classList.remove('vid'); }
+  applyLayout();
+}
+// Shared screen fills the whole window/monitor (Esc or ⛶ again to exit)
+function fitShare(el, ev) {
+  ev?.stopPropagation(); const tile = el.closest('.tile'), d = tile.ownerDocument; // the call may be in the pop-out window
+  if (d.fullscreenElement || d.webkitFullscreenElement) return exitShareFullscreen();
+  if (tile.classList.contains('maxi')) return tile.classList.remove('maxi');
+  const go = tile.requestFullscreen || tile.webkitRequestFullscreen; // iPhone Safari has neither → fill the app window instead
+  if (go) Promise.resolve(go.call(tile)).catch(() => tile.classList.add('maxi')); else tile.classList.add('maxi');
+}
+function exitShareFullscreen() {
+  const d = $('grid')?.ownerDocument || document;
+  d.querySelectorAll('.tile.maxi').forEach(t => t.classList.remove('maxi'));
+  if (d.fullscreenElement || d.webkitFullscreenElement) Promise.resolve((d.exitFullscreen || d.webkitExitFullscreen).call(d)).catch(() => {});
 }
 let layout = 'auto'; // 'auto' = stage when someone shares, grid otherwise; user can force 'grid' or 'stage'
 function applyLayout(force) {
@@ -529,7 +581,23 @@ function applyLayout(force) {
   }
   pickMiniTile();
   $('layoutBtn').firstChild.textContent = g.classList.contains('focus') ? '▢' : g.classList.contains('stage') ? '▣' : '▦';
+  fitGrid();
 }
+function fitGrid() {
+  const g = $('grid'); if (!g) return;
+  if (g.classList.contains('stage')) { g.style.gridTemplateColumns = ''; return; }
+  const tiles = [...g.children].filter(t => t.classList.contains('tile') && !t.classList.contains('share'));
+  const n = tiles.length; if (!n) return;
+  const W = g.clientWidth - 12, H = g.clientHeight - 12, gap = 6;
+  let best = { w: 0, cols: 1 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols); const w = Math.min((W - gap * (cols - 1)) / cols, ((H - gap * (rows - 1)) / rows) * 4 / 3);
+    if (w > best.w) best = { w, cols };
+  }
+  const w = Math.max(best.w, 110); // below this, scroll instead of shrinking further
+  g.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(best.cols, Math.floor((W + gap) / (w + gap))))}, ${Math.floor(w)}px)`;
+}
+new ResizeObserver(() => room && fitGrid()).observe($('grid'));
 function toggleLayout() {
   const m = $('layoutMenu'); if (m) return m.remove();
   const menu = document.createElement('div'); menu.id = 'layoutMenu'; menu.className = 'layoutMenu';
@@ -542,7 +610,7 @@ function togglePin(btn, ev) {
   $('grid').querySelectorAll('.tile.pinned').forEach(t => t.classList.remove('pinned'));
   if (!was) tile.classList.add('pinned'); applyLayout(); toast(was ? 'Unpinned' : 'Pinned — only you see this layout');
 }
-function updateCount() { if (room) $('callCount').textContent = `${room.numParticipants} in call`; }
+function updateCount() { if (room) $('callCount').textContent = `${room.remoteParticipants.size + 1} in call`; }
 function onData(d, p) {
   if (d.type === 'recording') setRec(d.state === 'started', d.by, true);
   if (d.type === 'hand') $('grid').querySelectorAll(`.tile.cam[data-p="${p.identity}"] .hand`).forEach(h => h.classList.toggle('hidden', !d.up));
@@ -552,9 +620,9 @@ async function toggleMic() { const on = !room.localParticipant.isMicrophoneEnabl
 async function toggleCam() { const on = !room.localParticipant.isCameraEnabled; await room.localParticipant.setCameraEnabled(on); $('camBtn').classList.toggle('on', on); $('camBtn').firstChild.textContent = on ? '📷' : '🚫'; }
 async function flip() { const pub = room.localParticipant.getTrackPublication(LK.Track.Source.Camera); if (!pub?.track) return; facing = facing === 'user' ? 'environment' : 'user'; await pub.track.restartTrack({ facingMode: facing }); $('grid').querySelector('.tile.local.cam')?.classList.toggle('local', facing === 'user'); }
 async function toggleShare() { try { const on = !room.localParticipant.isScreenShareEnabled; await room.localParticipant.setScreenShareEnabled(on, { audio: true }); $('shareBtn').classList.toggle('on', room.localParticipant.isScreenShareEnabled); } catch (e) { if (e.name !== 'NotAllowedError') toast('Share: ' + e.message); } }
-async function toggleHand() { handUp = !handUp; $('handBtn').classList.toggle('on', handUp); $('grid').querySelector('.tile.local.cam .hand')?.classList.toggle('hidden', !handUp); await sendData({ type: 'hand', up: handUp }); }
+async function toggleHand() { handUp = !handUp; $('handBtn').classList.toggle('on', handUp); $('grid').querySelector(`.tile.cam[data-p="${room.localParticipant.identity}"] .hand`)?.classList.toggle('hidden', !handUp); await sendData({ type: 'hand', up: handUp }); }
 async function hangup() { leaving = true; saveCallState(null); if (recording) await browserRec.stop().catch(() => {}); await room?.disconnect(); endCall(); leaving = false; }
-function endCall() { closePip(); $('call').classList.remove('mini'); if (callChat) socket.emit('call:left', { chatId: callChat.id }); if (callChat?.guest) { chats = chats.filter(c => !c.guest); renderChats(); } room = null; callChat = null; $('call').classList.remove('on'); document.querySelectorAll('audio[data-p]').forEach(a => a.remove()); }
+function endCall() { exitShareFullscreen(); closePip(); $('call').classList.remove('mini'); if (callChat) socket.emit('call:left', { chatId: callChat.id }); if (callChat?.guest) { chats = chats.filter(c => !c.guest); renderChats(); } room = null; callChat = null; $('call').classList.remove('on'); document.querySelectorAll('audio[data-p]').forEach(a => a.remove()); }
 
 // ---------- keep the call alive: mini window, chat while in a call, pop-out, survive refresh ----------
 let leaving = false, reconnectTries = 0;

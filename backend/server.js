@@ -343,6 +343,17 @@ app.post('/api/chats/:id/read', member, (req, res) => {
 // ---------- calls ----------
 const callers = new Map(); // chatId -> Set(userId) currently in call
 const callInvites = new Map(); // chatId -> Set(userId) invited into a call without being chat members
+// Unanswered rings become a "missed call" entry in the chat (posted as the caller)
+const RING_MS = 45000, rings = new Map(); // chatId -> { by, video, declined, timer }
+function endRing(chatId, missed) {
+  const r = rings.get(chatId); if (!r) return;
+  clearTimeout(r.timer); rings.delete(chatId);
+  if (!missed) return;
+  const kind = r.video ? 'video' : 'voice';
+  const id = D.insertMessage.run(chatId, r.by, r.declined ? `📵 Declined ${kind} call` : `📵 Missed ${kind} call`, now()).lastInsertRowid;
+  emitChat(chatId, 'message', parseMsg(D.messages.all(chatId, id + 1, 1)[0]));
+  emitChat(chatId, 'call:cancelled', { chatId });
+}
 const memberOrInvited = (req, res, next) => (D.isMember.get(+req.params.id, req.user.id) || callInvites.get(+req.params.id)?.has(req.user.id)) ? next() : bad(res, 403, 'not a member');
 app.get('/api/chats/:id/call-token', memberOrInvited, async (req, res) => {
   const at = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, { identity: String(req.user.id), name: req.user.name, ttl: '4h' });
@@ -385,6 +396,7 @@ io.on('connection', (socket) => {
   socket.on('call:ring', ({ chatId, video = true }) => {
     if (!D.isMember.get(+chatId, me.id)) return;
     const c = D.chatById.get(+chatId); const name = c.kind === 'dm' ? me.name : c.name;
+    endRing(+chatId, false); rings.set(+chatId, { by: me.id, video: !!video, timer: setTimeout(() => endRing(+chatId, true), RING_MS) });
     for (const { user_id } of D.memberIds.all(+chatId)) if (user_id !== me.id && !callers.get(+chatId)?.has(user_id)) emitUser(user_id, 'call:incoming', { chatId: +chatId, from: me.name, fromId: me.id, name, kind: c.kind, video: !!video, avatar: me.avatar || null, color: me.color });
   });
   socket.on('call:invite', ({ chatId, userIds }) => {
@@ -397,10 +409,10 @@ io.on('connection', (socket) => {
       emitUser(uid, 'call:incoming', { chatId: +chatId, from: me.name, fromId: me.id, name, kind: c.kind, video: true, avatar: me.avatar || null, color: me.color, invited: true });
     }
   });
-  socket.on('call:joined', ({ chatId }) => { if (!callers.has(+chatId)) callers.set(+chatId, new Set()); callers.get(+chatId).add(me.id); socket.callChat = +chatId; emitChat(+chatId, 'call:state', { chatId: +chatId, count: callers.get(+chatId).size }); });
-  const leave = () => { const c = socket.callChat; if (c == null) return; callers.get(c)?.delete(me.id); if (!callers.get(c)?.size) { callers.delete(c); callInvites.delete(c); } emitChat(c, 'call:state', { chatId: c, count: callers.get(c)?.size || 0 }); socket.callChat = null; };
+  socket.on('call:joined', ({ chatId }) => { if (rings.get(+chatId) && rings.get(+chatId).by !== me.id) endRing(+chatId, false); if (!callers.has(+chatId)) callers.set(+chatId, new Set()); callers.get(+chatId).add(me.id); socket.callChat = +chatId; emitChat(+chatId, 'call:state', { chatId: +chatId, count: callers.get(+chatId).size }); });
+  const leave = () => { const c = socket.callChat; if (c == null) return; if (rings.get(c)?.by === me.id) endRing(c, true); callers.get(c)?.delete(me.id); if (!callers.get(c)?.size) { callers.delete(c); callInvites.delete(c); } emitChat(c, 'call:state', { chatId: c, count: callers.get(c)?.size || 0 }); socket.callChat = null; };
   socket.on('call:left', leave);
-  socket.on('call:decline', ({ chatId, toId }) => emitUser(toId, 'call:declined', { chatId, by: me.name }));
+  socket.on('call:decline', ({ chatId, toId }) => { const r = rings.get(+chatId); if (r && D.chatById.get(+chatId)?.kind === 'dm') r.declined = true; emitUser(toId, 'call:declined', { chatId, by: me.name }); });
 
   socket.on('disconnect', () => {
     leave();
