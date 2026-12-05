@@ -184,3 +184,19 @@ body.inchat #side{display:none}body.inchat #main{display:flex}
 .adminRow{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.adminRow .btn{padding:6px 10px;font-size:12px}.adminRow .tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--cream-2);color:var(--muted)}.adminRow .tag.admin{background:var(--navy);color:#fff}.adminRow .tag.pending{background:var(--saffron);color:#fff}.adminRow .tag.disabled{background:var(--danger);color:#fff}
 .sessRow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.sessRow .btn{padding:4px 10px;font-size:12px}
 #profileDlg .card{max-height:92vh;overflow:auto}
+
+/* call window: minimise to a floating mini window (keep chatting), pop-out (Picture-in-Picture) */
+#call .ctop{width:34px;height:34px;border-radius:10px;background:#1f3f66;color:#fff;font-size:17px;flex:none}#call .ctop:hover{background:#2b5486}
+#call #maxBtn{display:none}
+#audioUnlock{display:none;margin:8px auto;padding:10px 16px;border-radius:12px;background:var(--saffron);color:#fff;font-weight:600}#audioUnlock.on{display:block}
+#call.mini{inset:auto 16px calc(92px + env(safe-area-inset-bottom)) auto;width:340px;height:250px;border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45);z-index:35;border:1px solid #1c4a78}
+#call.mini .top{min-height:0;padding:6px 8px 6px 12px;cursor:move;touch-action:none;user-select:none}#call.mini .top h1{font-size:14px}#call.mini #callCount,#call.mini #miniBtn{display:none}#call.mini #maxBtn{display:block}
+#call.mini #banner,#call.mini #grid .strip,#call.mini .tile.selfshare,#call.mini .tile .pin,#call.mini .tile .hand{display:none!important}
+#call.mini #grid,#call.mini #grid.stage{display:block;padding:0;overflow:hidden;flex:1;min-height:0}
+#call.mini #grid .tile{display:none}#call.mini #grid .tile.mm{display:block;width:100%;height:100%;aspect-ratio:auto;border-radius:0}
+#call.mini .controls{gap:8px;padding:8px}#call.mini .controls button{width:38px;height:38px;font-size:16px;display:none}#call.mini .controls button span{display:none}
+#call.mini .controls button.keepMini{display:inline-block}
+@media(max-width:799px){#call.mini{width:150px;height:210px;right:8px;bottom:auto;top:calc(72px + env(safe-area-inset-top))}#call.mini .top{padding:4px 6px}#call.mini .top h1{font-size:12px}#call.mini #popBtn{display:none}#call.mini .controls{gap:6px;padding:6px}#call.mini .controls button{width:32px;height:32px;font-size:14px}#call.mini .controls #camBtn{display:none}}
+/* inside a pop-out (Document Picture-in-Picture) window the call fills it */
+body.pip{margin:0;background:#0a1626;height:100vh;overflow:hidden}body.pip #call{display:flex;position:fixed;inset:0}body.pip #popBtn,body.pip #miniBtn,body.pip #maxBtn,body.pip #callChatBtn{display:none}
+body.pip .controls{gap:8px;padding:8px}body.pip .controls button{width:40px;height:40px;font-size:17px}body.pip .controls button span{display:none}

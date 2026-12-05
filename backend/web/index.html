@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <div id="splash"><img src="icon.svg" alt=""><div>Akashwani</div></div>
@@ -186,19 +186,24 @@
 </section>
 
 <section id="call">
-  <div class="top"><h1 id="callTitle"></h1><span id="recTag" class="rec hidden">● REC</span><span class="muted small" id="callCount"></span></div>
+  <div class="top" id="callTop"><h1 id="callTitle"></h1><span id="recTag" class="rec hidden">● REC</span><span class="muted small" id="callCount"></span>
+    <button class="ctop" id="popBtn" title="Pop out into a floating window (stays on top when you switch apps)" onclick="popOutCall()">⧉</button>
+    <button class="ctop" id="miniBtn" title="Minimise — keep chatting while in the call" onclick="minimizeCall()">⤡</button>
+    <button class="ctop" id="maxBtn" title="Back to full call" onclick="expandCall()">⤢</button></div>
   <div id="banner"></div>
+  <button id="audioUnlock" onclick="unlockAudio()">🔊 Tap to turn on call audio</button>
   <div id="grid"></div>
   <div class="controls">
-    <button id="micBtn" class="on" onclick="toggleMic()">🎤<span>Mic</span></button>
-    <button id="camBtn" class="on" onclick="toggleCam()">📷<span>Camera</span></button>
+    <button id="micBtn" class="on keepMini" onclick="toggleMic()">🎤<span>Mic</span></button>
+    <button id="camBtn" class="on keepMini" onclick="toggleCam()">📷<span>Camera</span></button>
     <button onclick="flip()">🔄<span>Flip</span></button>
     <button id="shareBtn" class="hideMobile" onclick="toggleShare()">🖥<span>Share</span></button>
     <button id="handBtn" onclick="toggleHand()">✋<span>Hand</span></button>
     <button id="layoutBtn" onclick="toggleLayout()">▦<span>Layout</span></button>
+    <button id="callChatBtn" class="keepMini" onclick="openCallChat()">💬<span>Chat</span></button>
     <button onclick="openCallInvite()">👤<span>Add</span></button>
     <button id="recBtn" onclick="toggleRec()">⏺<span>Record</span></button>
-    <button class="d" onclick="hangup()">📵<span>Leave</span></button>
+    <button class="d keepMini" onclick="hangup()">📵<span>Leave</span></button>
   </div>
 </section>
 
@@ -254,6 +259,6 @@
 
 <script src="livekit-client.umd.js"></script>
 <script src="/socket.io/socket.io.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

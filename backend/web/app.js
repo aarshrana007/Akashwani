@@ -1,5 +1,6 @@
 /* Teams Clone web app v2 — vanilla JS, Socket.IO realtime, LiveKit calls */
-const $ = (id) => document.getElementById(id);
+let pipWin = null; // pop-out call window (Document Picture-in-Picture) — the call UI lives there while it is open
+const $ = (id) => document.getElementById(id) || pipWin?.document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = (n) => (n || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -81,6 +82,7 @@ async function boot() {
   connectSocket();
   await Promise.all([loadChats(), loadPeople()]); loadAdminBadge(); api('/api/files').then(f => allFiles = f).catch(() => {});
   api('/config').then(c => { if (!c.recording) $('recBtn').classList.add('hidden'); });
+  resumeCall();
   if ('Notification' in window && Notification.permission === 'default') setTimeout(() => Notification.requestPermission(), 3000);
 }
 function renderMe() {
@@ -476,9 +478,11 @@ function openCallInvite() { openAddMember('call'); }
 const LK = window.LivekitClient;
 let room = null, callChat = null, recording = false, handUp = false, facing = 'user', ring = null, incomingCall = null;
 async function startCall(chatId, ringOthers, withVideo = true) {
-  if (room) return toast('Already in a call');
+  if (room) { expandCall(); return toast('Already in a call'); }
   callChat = chats.find(c => c.id === chatId); if (!callChat) return;
-  $('callTitle').textContent = callChat.name; $('grid').innerHTML = ''; $('grid').classList.remove('stage'); layout = 'auto'; $('call').classList.add('on'); setRec(false); handUp = false; $('handBtn').classList.remove('on');
+  saveCallState({ chatId, video: withVideo, name: callChat.name, kind: callChat.kind, guest: !!callChat.guest });
+  $('callTitle').textContent = callChat.name; $('grid').innerHTML = ''; $('grid').classList.remove('stage'); layout = 'auto'; $('call').classList.add('on'); $('call').classList.remove('mini'); setRec(false); handUp = false; $('handBtn').classList.remove('on');
+  $('callChatBtn').classList.toggle('hidden', !!callChat.guest); $('audioUnlock').classList.remove('on');
   if (ringOthers) socket.emit('call:ring', { chatId, video: withVideo });
   try {
     const { token: t, url } = await api(`/api/chats/${chatId}/call-token`);
@@ -487,13 +491,15 @@ async function startCall(chatId, ringOthers, withVideo = true) {
         .on(LK.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(e => e.closest('.tile')?.remove()); applyLayout(); })
         .on(LK.RoomEvent.LocalTrackPublished, (pub) => pub.track?.kind === 'video' && attach(pub.track, room.localParticipant, pub.source))
         .on(LK.RoomEvent.LocalTrackUnpublished, (pub) => { pub.track?.detach().forEach(e => e.closest('.tile')?.remove()); applyLayout(); })
-        .on(LK.RoomEvent.ParticipantConnected, updateCount).on(LK.RoomEvent.ParticipantDisconnected, (p) => { updateCount(); document.querySelectorAll(`[data-p="${p.identity}"]`).forEach(e => e.remove()); })
+        .on(LK.RoomEvent.ParticipantConnected, updateCount).on(LK.RoomEvent.ParticipantDisconnected, (p) => { updateCount(); document.querySelectorAll(`audio[data-p="${p.identity}"]`).forEach(e => e.remove()); $('grid').querySelectorAll(`[data-p="${p.identity}"]`).forEach(e => e.remove()); applyLayout(); })
+        .on(LK.RoomEvent.AudioPlaybackStatusChanged, () => $('audioUnlock').classList.toggle('on', !room?.canPlaybackAudio))
         .on(LK.RoomEvent.DataReceived, (payload, p) => { try { onData(JSON.parse(new TextDecoder().decode(payload)), p); } catch {} })
-        .on(LK.RoomEvent.Disconnected, () => endCall());
+        .on(LK.RoomEvent.Disconnected, (reason) => onDisconnected(reason, chatId, withVideo));
     await room.connect(url, t);
+    if (!room.canPlaybackAudio) $('audioUnlock').classList.add('on'); // e.g. rejoined after a refresh: the browser needs one tap before it plays sound
     if (withVideo) await room.localParticipant.enableCameraAndMicrophone().catch(e => toast('Camera/mic: ' + e.message));
     else { await room.localParticipant.setMicrophoneEnabled(true).catch(e => toast('Mic: ' + e.message)); $('camBtn').classList.remove('on'); $('camBtn').firstChild.textContent = '🚫'; }
-    updateCount(); socket.emit('call:joined', { chatId });
+    updateCount(); socket.emit('call:joined', { chatId }); reconnectTries = 0; setupAutoPip();
   } catch (e) { toast('Could not join: ' + e.message); endCall(); }
 }
 function attach(track, p, source) {
@@ -521,6 +527,7 @@ function applyLayout(force) {
     g.querySelectorAll('.onstage').forEach(t => t.classList.remove('onstage'));
     g.classList.remove('stage', 'focus');
   }
+  pickMiniTile();
   $('layoutBtn').firstChild.textContent = g.classList.contains('focus') ? '▢' : g.classList.contains('stage') ? '▣' : '▦';
 }
 function toggleLayout() {
@@ -528,26 +535,122 @@ function toggleLayout() {
   const menu = document.createElement('div'); menu.id = 'layoutMenu'; menu.className = 'layoutMenu';
   menu.innerHTML = [['auto', '✨ Automatic', 'Stage when someone shares or is pinned'], ['grid', '▦ Gallery', 'Everyone the same size'], ['stage', '▣ Stage', 'Content large, people on the side'], ['focus', '▢ Focus', 'Content only, hide people']]
     .map(([v, t, d]) => `<button class="${layout === v ? 'on' : ''}" onclick="layout='${v}';applyLayout();document.getElementById('layoutMenu')?.remove()"><b>${t}</b><span>${d}</span></button>`).join('');
-  $('layoutBtn').appendChild(menu); setTimeout(() => document.addEventListener('click', () => menu.remove(), { once: true }), 0);
+  $('layoutBtn').appendChild(menu); setTimeout(() => menu.ownerDocument.addEventListener('click', () => menu.remove(), { once: true }), 0);
 }
 function togglePin(btn, ev) {
   ev?.stopPropagation(); const tile = btn.closest('.tile'); const was = tile.classList.contains('pinned');
-  document.querySelectorAll('#grid .tile.pinned').forEach(t => t.classList.remove('pinned'));
+  $('grid').querySelectorAll('.tile.pinned').forEach(t => t.classList.remove('pinned'));
   if (!was) tile.classList.add('pinned'); applyLayout(); toast(was ? 'Unpinned' : 'Pinned — only you see this layout');
 }
 function updateCount() { if (room) $('callCount').textContent = `${room.numParticipants} in call`; }
 function onData(d, p) {
   if (d.type === 'recording') setRec(d.state === 'started', d.by, true);
-  if (d.type === 'hand') document.querySelectorAll(`.tile.cam[data-p="${p.identity}"] .hand`).forEach(h => h.classList.toggle('hidden', !d.up));
+  if (d.type === 'hand') $('grid').querySelectorAll(`.tile.cam[data-p="${p.identity}"] .hand`).forEach(h => h.classList.toggle('hidden', !d.up));
 }
 const sendData = (obj) => room?.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(obj)), { reliable: true });
 async function toggleMic() { const on = !room.localParticipant.isMicrophoneEnabled; await room.localParticipant.setMicrophoneEnabled(on); $('micBtn').classList.toggle('on', on); $('micBtn').firstChild.textContent = on ? '🎤' : '🔇'; }
 async function toggleCam() { const on = !room.localParticipant.isCameraEnabled; await room.localParticipant.setCameraEnabled(on); $('camBtn').classList.toggle('on', on); $('camBtn').firstChild.textContent = on ? '📷' : '🚫'; }
-async function flip() { const pub = room.localParticipant.getTrackPublication(LK.Track.Source.Camera); if (!pub?.track) return; facing = facing === 'user' ? 'environment' : 'user'; await pub.track.restartTrack({ facingMode: facing }); document.querySelector('.tile.local.cam')?.classList.toggle('local', facing === 'user'); }
+async function flip() { const pub = room.localParticipant.getTrackPublication(LK.Track.Source.Camera); if (!pub?.track) return; facing = facing === 'user' ? 'environment' : 'user'; await pub.track.restartTrack({ facingMode: facing }); $('grid').querySelector('.tile.local.cam')?.classList.toggle('local', facing === 'user'); }
 async function toggleShare() { try { const on = !room.localParticipant.isScreenShareEnabled; await room.localParticipant.setScreenShareEnabled(on, { audio: true }); $('shareBtn').classList.toggle('on', room.localParticipant.isScreenShareEnabled); } catch (e) { if (e.name !== 'NotAllowedError') toast('Share: ' + e.message); } }
-async function toggleHand() { handUp = !handUp; $('handBtn').classList.toggle('on', handUp); document.querySelector('.tile.local.cam .hand')?.classList.toggle('hidden', !handUp); await sendData({ type: 'hand', up: handUp }); }
-async function hangup() { if (recording) await browserRec.stop().catch(() => {}); await room?.disconnect(); endCall(); }
-function endCall() { if (callChat) socket.emit('call:left', { chatId: callChat.id }); if (callChat?.guest) { chats = chats.filter(c => !c.guest); renderChats(); } room = null; callChat = null; $('call').classList.remove('on'); document.querySelectorAll('audio[data-p]').forEach(a => a.remove()); }
+async function toggleHand() { handUp = !handUp; $('handBtn').classList.toggle('on', handUp); $('grid').querySelector('.tile.local.cam .hand')?.classList.toggle('hidden', !handUp); await sendData({ type: 'hand', up: handUp }); }
+async function hangup() { leaving = true; saveCallState(null); if (recording) await browserRec.stop().catch(() => {}); await room?.disconnect(); endCall(); leaving = false; }
+function endCall() { closePip(); $('call').classList.remove('mini'); if (callChat) socket.emit('call:left', { chatId: callChat.id }); if (callChat?.guest) { chats = chats.filter(c => !c.guest); renderChats(); } room = null; callChat = null; $('call').classList.remove('on'); document.querySelectorAll('audio[data-p]').forEach(a => a.remove()); }
+
+// ---------- keep the call alive: mini window, chat while in a call, pop-out, survive refresh ----------
+let leaving = false, reconnectTries = 0;
+const CALL_KEY = 'akashwani.call';
+function saveCallState(st) { try { st ? sessionStorage.setItem(CALL_KEY, JSON.stringify({ ...st, at: Date.now() })) : sessionStorage.removeItem(CALL_KEY); } catch {} }
+// After a refresh (or the tab being reloaded by the phone) put the person straight back into the call they were in.
+async function resumeCall() {
+  let st; try { st = JSON.parse(sessionStorage.getItem(CALL_KEY) || 'null'); } catch {}
+  if (!st || room || Date.now() - st.at > 6 * 3600e3) return saveCallState(null);
+  if (!chats.find(c => c.id === st.chatId)) chats.push({ id: st.chatId, kind: st.kind, name: st.name, members: [], guest: true });
+  toast('Rejoining your call…'); startCall(st.chatId, false, st.video);
+}
+function onDisconnected(reason, chatId, video) {
+  const R = LK.DisconnectReason || {};
+  const final = leaving || [R.CLIENT_INITIATED, R.DUPLICATE_IDENTITY, R.PARTICIPANT_REMOVED, R.ROOM_DELETED].includes(reason);
+  const guest = callChat?.guest; endCall();
+  if (final || reconnectTries >= 3) { saveCallState(null); return; }
+  reconnectTries++; toast('Connection lost — rejoining the call…');
+  if (guest && !chats.find(c => c.id === chatId)) { const st = JSON.parse(sessionStorage.getItem(CALL_KEY) || '{}'); chats.push({ id: chatId, kind: st.kind, name: st.name, members: [], guest: true }); }
+  setTimeout(() => { if (!room) startCall(chatId, false, video); }, 1500 * reconnectTries);
+}
+// Ask before a refresh / closing the tab drops the call.
+window.addEventListener('beforeunload', (e) => { if (room) { e.preventDefault(); e.returnValue = ''; } });
+async function unlockAudio() { try { await room?.startAudio(); } catch {} $('audioUnlock').classList.toggle('on', !!room && !room.canPlaybackAudio); }
+function pickMiniTile() {
+  const g = $('grid'); if (!g) return; g.querySelectorAll('.tile.mm').forEach(t => t.classList.remove('mm'));
+  const t = g.querySelector('.tile.onstage') || g.querySelector('.tile.share:not(.selfshare)') || g.querySelector('.tile.cam:not(.local)') || g.querySelector('.tile.cam');
+  t?.classList.add('mm');
+}
+function minimizeCall() { if (!room || pipWin) return; const c = $('call'); c.classList.add('mini'); c.style.left = c.style.top = c.style.right = c.style.bottom = ''; pickMiniTile(); }
+function expandCall() { if (pipWin) { pipWin.focus?.(); return; } const c = $('call'); c.classList.remove('mini'); c.style.left = c.style.top = c.style.right = c.style.bottom = ''; }
+// Chat in the call: shrink the call to a floating window and open that chat's messages beside it.
+function openCallChat() {
+  if (!callChat || callChat.guest) return;
+  if (!pipWin) minimizeCall();
+  if (nav !== 'chats') setNav('chats');
+  if (cur?.id !== callChat.id || $('chatView').classList.contains('hidden')) openChat(callChat.id);
+  setTimeout(() => $('msgIn')?.focus(), 250);
+}
+// Drag the mini window around by its title bar.
+(() => {
+  let d = null;
+  document.addEventListener('pointerdown', (e) => {
+    const c = $('call'); if (!c?.classList.contains('mini') || !e.target.closest('#callTop') || e.target.closest('button')) return;
+    const r = c.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height }; e.preventDefault();
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!d) return; const c = $('call');
+    const x = Math.max(4, Math.min(innerWidth - d.w - 4, e.clientX - d.dx)), y = Math.max(4, Math.min(innerHeight - d.h - 4, e.clientY - d.dy));
+    Object.assign(c.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+  });
+  document.addEventListener('pointerup', () => { d = null; });
+})();
+// Pop-out: move the call into an always-on-top floating window that stays visible when switching tabs or apps.
+const CALL_FNS = ['toggleMic', 'toggleCam', 'flip', 'toggleShare', 'toggleHand', 'toggleLayout', 'openCallInvite', 'toggleRec', 'hangup', 'togglePin', 'applyLayout', 'unlockAudio', 'openCallChat', 'expandCall'];
+async function popOutCall() {
+  if (!room) return;
+  if (pipWin) return pipWin.focus?.();
+  if ('documentPictureInPicture' in window) {
+    try {
+      const w = await documentPictureInPicture.requestWindow({ width: 420, height: 340 });
+      pipWin = w;
+      document.querySelectorAll('link[rel="stylesheet"], style').forEach(n => w.document.head.appendChild(n.cloneNode(true)));
+      w.document.body.className = 'pip';
+      CALL_FNS.forEach(f => { w[f] = (...a) => window[f](...a); });
+      w.openCallChat = () => { window.focus(); openCallChat(); };
+      Object.defineProperty(w, 'layout', { get: () => layout, set: (v) => { layout = v; } });
+      const c = $('call'); c.classList.remove('mini'); c.style.left = c.style.top = c.style.right = c.style.bottom = '';
+      w.document.body.appendChild(c);
+      c.querySelectorAll('video').forEach(v => v.play().catch(() => {}));
+      w.addEventListener('pagehide', () => {
+        const el = w.document.getElementById('call'); pipWin = null;
+        if (el) { document.body.appendChild(el); el.querySelectorAll('video').forEach(v => v.play().catch(() => {})); if (room && !document.hidden) el.classList.add('mini'); pickMiniTile(); }
+      });
+      return;
+    } catch (e) { pipWin = null; if (e.name !== 'NotAllowedError') console.warn(e); }
+  }
+  // Fallback (Safari / Firefox): float the main video in the browser's own picture-in-picture.
+  const v = $('grid').querySelector('.tile.mm video') || $('grid').querySelector('.tile:not(.local) video') || $('grid').querySelector('video');
+  if (v?.requestPictureInPicture) { try { await v.requestPictureInPicture(); minimizeCall(); return; } catch {} }
+  minimizeCall(); toast('Your browser cannot pop the call out — it keeps running in the mini window');
+}
+function closePip() {
+  if (!pipWin) { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {}); return; }
+  const w = pipWin, el = w.document.getElementById('call'); pipWin = null;
+  if (el) document.body.appendChild(el);
+  w.close();
+}
+// Chrome can pop the call out by itself when you switch to another tab or app.
+function setupAutoPip() { try { navigator.mediaSession?.setActionHandler('enterpictureinpicture', () => { if (room && !pipWin) popOutCall(); }); } catch {} }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !room) return;
+  // coming back to the tab: make sure the camera/videos are running again (mobile browsers pause them in the background)
+  $('grid')?.querySelectorAll('video').forEach(v => v.paused && v.play().catch(() => {}));
+  if (!room.canPlaybackAudio) $('audioUnlock').classList.add('on');
+});
 
 // incoming
 function showIncoming(d) {
@@ -587,7 +690,7 @@ async function confirmRec() {
 const browserRec = (() => {
   let rec, canvas, ctx, raf, audioCtx, chunks, startedAt, mime; const W = 1280, H = 720;
   function draw() {
-    const all = [...document.querySelectorAll('#grid video')].filter(v => v.readyState >= 2);
+    const all = [...$('grid').querySelectorAll('video')].filter(v => v.readyState >= 2);
     const share = recOpts.share ? all.find(v => v.closest('.tile.share')) : null; const cams = recOpts.cams ? all.filter(v => !v.closest('.tile.share')) : [];
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const fit = (v, x, y, bw, bh) => { const ar = v.videoWidth / v.videoHeight || 4 / 3; let w = bw, h = bw / ar; if (h > bh) { h = bh; w = bh * ar; } ctx.drawImage(v, x + (bw - w) / 2, y + (bh - h) / 2, w, h); return [x + (bw - w) / 2, y + (bh - h) / 2, w, h]; };
