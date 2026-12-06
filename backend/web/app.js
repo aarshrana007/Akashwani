@@ -72,7 +72,7 @@ async function sendCode() {
     let n = 60; $('sendCodeBtn').textContent = `Resend (${n})`; const iv = setInterval(() => { if (--n <= 0) { clearInterval(iv); $('sendCodeBtn').textContent = 'Resend'; $('sendCodeBtn').disabled = false; } else $('sendCodeBtn').textContent = `Resend (${n})`; }, 1000);
   } catch (e) { $('aErr').textContent = e.message; $('sendCodeBtn').disabled = false; }
 }
-function logout() { localStorage.removeItem('token'); localStorage.removeItem('me'); token = null; me = null; socket?.disconnect(); location.reload(); }
+function logout() { try { fetch('/auth/logout', { method: 'POST', keepalive: true, headers: { Authorization: 'Bearer ' + token, 'ngrok-skip-browser-warning': '1' } }); } catch {} saveCallState(null); localStorage.removeItem('token'); localStorage.removeItem('me'); token = null; me = null; socket?.disconnect(); location.reload(); }
 
 // ---------- boot ----------
 async function boot() {
@@ -491,7 +491,7 @@ async function startCall(chatId, ringOthers, withVideo = true) {
         .on(LK.RoomEvent.TrackUnsubscribed, (track) => { track.detach().forEach(e => e.closest('.tile')?.remove()); applyLayout(); })
         .on(LK.RoomEvent.LocalTrackPublished, (pub) => pub.track?.kind === 'video' && attach(pub.track, room.localParticipant, pub.source))
         .on(LK.RoomEvent.LocalTrackUnpublished, (pub) => { pub.track?.detach().forEach(e => e.closest('.tile')?.remove()); applyLayout(); })
-        .on(LK.RoomEvent.ParticipantConnected, updateCount).on(LK.RoomEvent.ParticipantDisconnected, (p) => { updateCount(); document.querySelectorAll(`audio[data-p="${p.identity}"]`).forEach(e => e.remove()); $('grid').querySelectorAll(`[data-p="${p.identity}"]`).forEach(e => e.remove()); applyLayout(); })
+        .on(LK.RoomEvent.ParticipantConnected, (p) => { updateCount(); callNotice(p, true); }).on(LK.RoomEvent.ParticipantDisconnected, (p) => { updateCount(); callNotice(p, false); document.querySelectorAll(`audio[data-p="${p.identity}"]`).forEach(e => e.remove()); $('grid').querySelectorAll(`[data-p="${p.identity}"]`).forEach(e => e.remove()); applyLayout(); })
         .on(LK.RoomEvent.AudioPlaybackStatusChanged, () => $('audioUnlock').classList.toggle('on', !room?.canPlaybackAudio))
         .on(LK.RoomEvent.DataReceived, (payload, p) => { try { onData(JSON.parse(new TextDecoder().decode(payload)), p); } catch {} })
         .on(LK.RoomEvent.Disconnected, (reason) => onDisconnected(reason, chatId, withVideo));
@@ -652,6 +652,28 @@ document.addEventListener('visibilitychange', () => {
   if (!room.canPlaybackAudio) $('audioUnlock').classList.add('on');
 });
 
+// Pop-up when someone joins or leaves the call — shown inside the call (also in the mini / pop-out window),
+// with a soft chime, and as a system notification if you are in another tab or app.
+function callNotice(p, joined) {
+  const name = p.name || p.identity || 'Someone';
+  const box = $('callNotices'); if (!box) return;
+  const el = box.ownerDocument.createElement('div'); el.className = 'cnotice' + (joined ? '' : ' left');
+  el.innerHTML = `<span class="cav">${esc(initials(name))}</span><span><b>${esc(name)}</b> ${joined ? 'joined the call' : 'left the call'}</span>`;
+  box.appendChild(el); setTimeout(() => el.classList.add('out'), 4000); setTimeout(() => el.remove(), 4500);
+  while (box.children.length > 3) box.firstChild.remove();
+  if (joined) {
+    chime();
+    if (document.hidden && !pipWin && 'Notification' in window && Notification.permission === 'granted') try { new Notification(`${name} joined the call`, { body: callChat?.name || '', tag: 'call-join' }); } catch {}
+  }
+}
+function chime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(), g = ctx.createGain(); g.connect(ctx.destination);
+    [[523, 0], [784, 0.12]].forEach(([f, t]) => { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18); });
+    g.gain.setValueAtTime(0.12, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45); setTimeout(() => ctx.close(), 800);
+  } catch {}
+}
+
 // incoming
 function showIncoming(d) {
   if (room || incomingCall) return; incomingCall = d;
@@ -761,6 +783,15 @@ function closePlayer() { $('pv').pause(); $('pv').src = ''; $('player').classLis
 
 // ---------- start ----------
 if (navigator.mediaDevices?.getDisplayMedia) $('shareBtn').classList.add('cap');
-if (token && me) boot();
+// Stay signed in: renew the sign-in (sliding 90 days) or, if this browser lost its saved login, restore it from the session cookie.
+function saveLogin(j) { token = j.token; me = j.user; localStorage.setItem('token', token); localStorage.setItem('me', JSON.stringify(me)); }
+(async () => {
+  const had = !!(token && me); if (had) boot();
+  try {
+    const r = await fetch('/auth/session', { method: 'POST', headers: { 'ngrok-skip-browser-warning': '1', ...(token ? { Authorization: 'Bearer ' + token } : {}) } });
+    if (r.ok) { saveLogin(await r.json()); if (!had) boot(); }
+    else if (r.status === 401 && had) logout(); // signed out from another device / password changed
+  } catch {} // offline or server restarting: keep the saved login
+})();
 setTimeout(() => { $('splash').classList.add('off'); setTimeout(() => $('splash').remove(), 400); }, 900);
 document.addEventListener('click', (e) => { if (!e.target.closest('.m')) document.querySelectorAll('.m.open').forEach(x => x.classList.remove('open')); });

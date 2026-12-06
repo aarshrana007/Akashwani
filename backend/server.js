@@ -47,7 +47,13 @@ const roomSvc = new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_
 const now = () => Date.now();
 const COLORS = ['#6264a7', '#c4314b', '#92c353', '#e8912d', '#0d9488', '#7c3aed', '#db2777', '#2563eb'];
 const hash = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
-const sign = (u, sid) => jwt.sign({ id: u.id, sid }, JWT_SECRET, { expiresIn: '30d' });
+const sign = (u, sid) => jwt.sign({ id: u.id, sid }, JWT_SECRET, { expiresIn: '90d' });
+// Keep people signed in: the token also lives in an HttpOnly cookie, so the browser can restore the session even when
+// localStorage is wiped (iPhone clears site storage after 7 days without a visit, home-screen app vs Safari, etc.).
+const COOKIE = 'ak_session', COOKIE_AGE = 90 * 24 * 3600;
+const readCookie = (req) => { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)ak_session=([^;]+)/); return m ? decodeURIComponent(m[1]) : null; };
+const setCookie = (req, res, tok) => res.append('Set-Cookie', `${COOKIE}=${tok ? encodeURIComponent(tok) : ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${tok ? COOKIE_AGE : 0}${req.secure ? '; Secure' : ''}`);
+const issue = (req, res, u, sid) => { const token = sign(u, sid); setCookie(req, res, token); res.json({ token, user: pub(u) }); };
 const newSession = (u, req) => { const sid = crypto.randomBytes(16).toString('hex'); D.insertSession.run(sid, u.id, now(), now(), String(req.headers['user-agent'] || '').slice(0, 200), req.ip); return sid; };
 const deviceName = (ua = '') => { const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Device'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : 'Browser'; return `${br} on ${os}`; };
 const setting = (k, dflt) => D.getSetting.get(k)?.value ?? dflt;
@@ -117,7 +123,7 @@ app.post('/auth/reset', limit, (req, res) => {
   D.updatePassword.run(hash(password, salt), salt, u.id);
   D.revokeAll.run(u.id, ''); // password changed → sign out every device
   const fresh = D.userById.get(u.id);
-  res.json({ token: sign(fresh, newSession(fresh, req)), user: pub(fresh) });
+  issue(req, res, fresh, newSession(fresh, req));
 });
 
 app.post('/auth/register', limit, (req, res) => {
@@ -138,7 +144,7 @@ app.post('/auth/register', limit, (req, res) => {
   }
   const u = D.userById.get(r.lastInsertRowid);
   io.emit('users:changed');
-  res.json({ token: sign(u, newSession(u, req)), user: pub(u) });
+  issue(req, res, u, newSession(u, req));
 });
 const pendingLogins = new Map(); // tmp token -> { uid, exp } for 2FA step
 app.post('/auth/login', limit, async (req, res) => {
@@ -161,9 +167,23 @@ function finishLogin(u, req, res) {
   const known = D.knownDevice.get(u.id, ua);
   const sid = newSession(u, req);
   if (!known) sendMail(u.email, `${process.env.APP_NAME || 'Akashwani'}: new sign-in`, `Your account was just signed in from a new device: ${deviceName(ua)} (IP ${req.ip}) at ${new Date().toLocaleString('en-GB', { timeZone: 'Europe/London' })}.\nIf this wasn't you, open your profile → Devices → "Sign out everywhere" and change your password.`);
-  res.json({ token: sign(u, sid), user: pub(u) });
+  issue(req, res, u, sid);
 }
 
+// Restore / renew a sign-in: uses the bearer token if the page still has one, otherwise the cookie.
+// Re-signs with the same device session so the 90-day window slides while the app is in use.
+app.post('/auth/session', (req, res) => {
+  const tok = (req.headers.authorization || '').replace('Bearer ', '') || readCookie(req);
+  let u = null; try { u = tok && verifyToken(tok); } catch {}
+  if (!u) { setCookie(req, res, null); return bad(res, 401, 'unauthorised'); }
+  if (!u.sid) return res.json({ token: tok, user: pub(u) }); // very old token without a device session: keep as is
+  issue(req, res, u, u.sid);
+});
+app.post('/auth/logout', (req, res) => {
+  const tok = (req.headers.authorization || '').replace('Bearer ', '') || readCookie(req);
+  try { const u = tok && verifyToken(tok); if (u?.sid) D.revokeSession.run(u.sid, u.id); } catch {}
+  setCookie(req, res, null); res.json({ ok: true });
+});
 app.get('/config', (_req, res) => res.json({ recording: 'browser', cloud: CLOUD }));
 app.use('/api', auth);
 app.get('/api/me', (req, res) => res.json(pub(req.user)));

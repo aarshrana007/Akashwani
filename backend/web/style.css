@@ -200,3 +200,10 @@ body.inchat #side{display:none}body.inchat #main{display:flex}
 /* inside a pop-out (Document Picture-in-Picture) window the call fills it */
 body.pip{margin:0;background:#0a1626;height:100vh;overflow:hidden}body.pip #call{display:flex;position:fixed;inset:0}body.pip #popBtn,body.pip #miniBtn,body.pip #maxBtn,body.pip #callChatBtn{display:none}
 body.pip .controls{gap:8px;padding:8px}body.pip .controls button{width:40px;height:40px;font-size:17px}body.pip .controls button span{display:none}
+/* "X joined the call" pop-ups */
+#callNotices{position:absolute;left:50%;top:76px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:6;pointer-events:none;width:max-content;max-width:92%}
+.cnotice{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.96);color:var(--ink);padding:8px 14px 8px 8px;border-radius:24px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;animation:cnIn .25s ease-out;transition:opacity .4s,transform .4s;border-left:4px solid var(--ok)}
+.cnotice.left{border-left-color:var(--muted)}.cnotice.out{opacity:0;transform:translateY(-8px)}
+.cnotice .cav{width:30px;height:30px;border-radius:15px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+@keyframes cnIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+#call.mini #callNotices,body.pip #callNotices{top:40px}#call.mini .cnotice,body.pip .cnotice{font-size:12px;padding:4px 10px 4px 4px}#call.mini .cnotice .cav{width:22px;height:22px;font-size:10px}
