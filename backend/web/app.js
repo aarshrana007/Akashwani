@@ -228,13 +228,25 @@ function renderChats() {
       <div class="meta">${c.last ? fmtTime(c.last.ts) : ''}${c.unread ? `<span class="badge">${c.unread}</span>` : ''}</div>
     </div>`).join('') : `<div class="empty">${filter === 'requests' ? 'No message requests.' : nReq && chats.length === nReq ? `${nReq} message request${nReq > 1 ? 's' : ''} waiting — see Requests.` : chats.length ? 'Nothing matches.' : (nav === 'teams' ? 'No teams yet.<br>Tap the pencil to create one.' : 'No chats yet.<br>Tap the pencil to start one.')}</div>`;
 }
-function renderPeople() {
+// Anyone registered, by part of their email or name (people you already chat with come from `people`)
+let searchSeq = 0;
+async function searchUsers(q) {
+  q = q.trim(); if (q.length < 2) return [];
+  const seq = ++searchSeq; const r = await api('/api/users/search?q=' + encodeURIComponent(q)).catch(() => []);
+  return seq === searchSeq ? r.filter(u => !people.some(p => p.id === u.id)) : null; // null = a newer search replaced this one
+}
+const personRow = (p, sub) => `<div class="row" onclick="openDm(${p.id})">${avatarHtml(p.name, p.color, { online: p.online, avatar: p.avatar })}
+      <div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${sub}</div></div></div>`;
+async function renderPeople() {
   const q = ($('sideSearch')?.value || '').trim().toLowerCase();
   const list = q ? people.filter(p => p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)) : people;
-  $('peopleList').innerHTML = list.length ? list.map(p => `
-    <div class="row" onclick="openDm(${p.id})">${avatarHtml(p.name, p.color, { online: p.online, avatar: p.avatar })}
-      <div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${p.online ? '<span style="color:var(--ok)">● Online</span>' : 'Offline'}${p.title ? ' · ' + esc(p.title) : ''}</div></div></div>`).join('')
-    : '<div class="empty">People you chat with appear here.<br>Tap the pencil and add someone by email.</div>';
+  const mine = list.map(p => personRow(p, (p.online ? '<span style="color:var(--ok)">● Online</span>' : 'Offline') + (p.title ? ' · ' + esc(p.title) : ''))).join('');
+  const hint = '<div class="empty">Search by name or email to find anyone on Akashwani.</div>';
+  $('peopleList').innerHTML = mine || (q.length < 2 ? (people.length ? '' : hint) : '<div class="muted small" style="padding:12px 20px">Searching…</div>');
+  if (q.length < 2) return;
+  const others = await searchUsers(q); if (others === null) return;
+  $('peopleList').innerHTML = mine + (others.length ? '<div class="sec" style="padding:8px 20px 2px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px">Others on Akashwani</div>' + others.map(p => personRow(p, esc(p.email))).join('') : '')
+    || '<div class="empty">Nobody found for “' + esc(q) + '”.</div>';
 }
 async function openDm(userId) { const c = await api('/api/chats/dm', { method: 'POST', body: { userId } }); await Promise.all([loadChats(), loadPeople()]); openChat(c.id); }
 
@@ -421,11 +433,13 @@ const voice = (() => {
 const EMOJIS = ['😀', '😂', '😊', '😍', '🤔', '😎', '😢', '😡', '👍', '👎', '🙏', '👏', '🎉', '❤️', '🔥', '✅', '❌', '⭐', '☕', '🍕', '🎂', '🚀', '💡', '📌', '📎', '🙌', '🤝', '😴', '🥳', '😅', '🤩', '👀'];
 function toggleEmoji() { const p = $('emojiPick'); if (!p.innerHTML) p.innerHTML = EMOJIS.map(e => `<button type="button" onclick="insertEmoji('${e}')">${e}</button>`).join(''); p.classList.toggle('hidden'); }
 function insertEmoji(e) { const i = input; const a = i.selectionStart ?? i.value.length; i.value = i.value.slice(0, a) + e + i.value.slice(i.selectionEnd ?? a); i.focus(); i.selectionStart = i.selectionEnd = a + e.length; $('emojiPick').classList.add('hidden'); }
-function globalSearch(q) {
+async function globalSearch(q) {
   q = q.trim().toLowerCase(); const box = $('gResults'); if (!q) return box.classList.add('hidden');
+  const others = await searchUsers(q); if (others === null) return; // a newer keystroke is already searching
   const cs = chats.filter(c => c.name.toLowerCase().includes(q)).slice(0, 5), ps = people.filter(p => p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)).slice(0, 5), fs = allFiles.filter(f => f.file_name.toLowerCase().includes(q)).slice(0, 5);
   box.innerHTML = (cs.length ? '<div class="sec">Conversations</div>' + cs.map(c => `<div class="row" onclick="openChat(${c.id});$('gSearch').value='';$('gResults').classList.add('hidden')">${avatarHtml(c.name, c.color, { sq: c.kind === 'team', avatar: c.avatar })}<div class="grow"><div class="name">${esc(c.name)}</div></div></div>`).join('') : '')
     + (ps.length ? '<div class="sec">People</div>' + ps.map(p => `<div class="row" onclick="openDm(${p.id});$('gSearch').value='';$('gResults').classList.add('hidden')">${avatarHtml(p.name, p.color, { online: p.online, avatar: p.avatar })}<div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.email)}</div></div></div>`).join('') : '')
+    + (others.length ? '<div class="sec">Others on Akashwani</div>' + others.slice(0, 8).map(p => `<div class="row" onclick="openDm(${p.id});$('gSearch').value='';$('gResults').classList.add('hidden')">${avatarHtml(p.name, p.color, { avatar: p.avatar })}<div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.email)}</div></div></div>`).join('') : '')
     + (fs.length ? '<div class="sec">Files</div>' + fs.map(f => fileRow(f, true)).join('') : '')
     || '<div class="muted small" style="padding:12px">No results</div>';
   box.classList.remove('hidden');

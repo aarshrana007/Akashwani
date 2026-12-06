@@ -79,6 +79,10 @@ module.exports = {
   contacts: q(`SELECT DISTINCT u.id,u.email,u.name,u.color,u.bio,u.phone,u.title,u.avatar FROM users u
     JOIN chat_members a ON a.user_id = u.id JOIN chat_members b ON b.chat_id = a.chat_id AND b.user_id = ? JOIN chats c ON c.id = a.chat_id AND c.status = 'accepted'
     WHERE u.id != ? AND u.status = 'active' AND u.id NOT IN (SELECT blocked FROM blocks WHERE blocker = ?) AND u.id NOT IN (SELECT blocker FROM blocks WHERE blocked = ?) ORDER BY u.name`),
+  searchUsers: q(`SELECT u.id,u.email,u.name,u.color,u.title,u.avatar FROM users u
+    WHERE u.id != ? AND u.status = 'active' AND (lower(u.email) LIKE ? ESCAPE '\\' OR lower(u.name) LIKE ? ESCAPE '\\')
+      AND u.id NOT IN (SELECT blocked FROM blocks WHERE blocker = ?) AND u.id NOT IN (SELECT blocker FROM blocks WHERE blocked = ?)
+    ORDER BY (lower(u.email) = ?) DESC, u.name LIMIT 20`),
   updateProfile: q('UPDATE users SET name = ?, bio = ?, phone = ?, title = ? WHERE id = ?'),
   updateAvatar: q('UPDATE users SET avatar = ? WHERE id = ?'),
   // chats

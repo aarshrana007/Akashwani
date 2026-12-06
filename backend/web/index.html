@@ -110,7 +110,7 @@
     <div id="cols">
       <div id="side">
         <div class="top"><h1 id="sideTitle">Chat</h1><button class="ib" title="New chat or team" onclick="openNew()"><svg class="i"><use href="#i-edit"/></svg></button></div>
-        <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="sideSearch" placeholder="Search conversations…" oninput="renderChats();renderPeople()"></div>
+        <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="sideSearch" placeholder="Search chats, or anyone by name or email…" oninput="renderChats();renderPeople()"></div>
         <div class="chips" id="chips"><button class="on" onclick="setFilter('all',this)">All</button><button onclick="setFilter('unread',this)">Unread <span class="badge hidden" id="chipUnread"></span></button><button onclick="setFilter('groups',this)">Groups</button><button onclick="setFilter('requests',this)" id="reqChip" class="hidden">Requests <span class="badge hidden" id="chipReq"></span></button></div>
         <div class="list" id="chatList"></div>
         <div class="list hidden" id="peopleList"></div>

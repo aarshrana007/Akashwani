@@ -252,6 +252,11 @@ app.get('/api/files', (req, res) => res.json(D.myFiles.all(req.user.id).map(f =>
 // ---------- users / presence ----------
 const online = new Map(); // userId -> socket count
 app.get('/api/users', (req, res) => res.json(D.contacts.all(req.user.id, req.user.id).map(u => ({ ...u, online: online.has(u.id) }))));
+app.get('/api/users/search', (req, res) => { // find anyone registered by part of their email or name
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100); if (q.length < 2) return res.json([]);
+  const like = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%', me = req.user.id;
+  res.json(D.searchUsers.all(me, like, like, me, me, q).map(u => ({ ...u, online: online.has(u.id) })));
+});
 app.post('/api/users/lookup', (req, res) => { // find someone new by exact email
   const u = D.userByEmail.get(String(req.body.email || '').trim().toLowerCase());
   if (!u || u.id === req.user.id || u.status !== 'active' || D.isBlocked.get(req.user.id, u.id, u.id, req.user.id)) return bad(res, 404, 'No account with that email');
