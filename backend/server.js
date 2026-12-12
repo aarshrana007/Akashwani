@@ -41,6 +41,9 @@ app.use(express.json({ limit: '1mb' }));
 // <video src> can't send headers → accept ?token= as well as the Authorization header
 app.use((req, _res, next) => { if (req.query.token && !req.headers.authorization) req.headers.authorization = 'Bearer ' + req.query.token; next(); });
 app.use(express.static(path.join(__dirname, 'web')));
+// Background blur / virtual backgrounds in calls: the MediaPipe runtime is served from this server, not a CDN,
+// so it works on locked-down networks and video never leaves the browser.
+app.use('/vendor/mediapipe', express.static(path.join(__dirname, 'node_modules/@mediapipe/tasks-vision/wasm'), { maxAge: '30d', immutable: true }));
 const roomSvc = new RoomServiceClient(LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET);
 
 // ---------- helpers ----------

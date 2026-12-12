@@ -224,3 +224,14 @@ body.pip .controls{gap:8px;padding:8px}body.pip .controls button{width:40px;heig
 .calllog svg.i{width:16px;height:16px}.calllog.missed{color:var(--danger)}.calllog.missed span:not(.ts){font-weight:600}
 .calllog .ts{font-size:11px;opacity:.8}.calllog button{padding:4px 10px;border-radius:12px;background:#fff;color:var(--navy);font-size:12px;font-weight:600}
 .sub svg.i{width:14px;height:14px;vertical-align:-2px}.sub .missed{color:var(--danger)}
+/* background effects panel (inside the call, so you can see yourself while choosing) */
+#bgPanel{display:none;position:absolute;right:16px;bottom:112px;width:min(400px,calc(100% - 24px));max-height:calc(100% - 200px);overflow:auto;background:#fff;color:var(--ink);border-radius:16px;padding:12px;box-shadow:0 14px 40px rgba(0,0,0,.5);z-index:7}#bgPanel.on{display:block}
+#bgPanel .bghead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}#bgPanel .bghead button{background:none;color:var(--muted);font-size:16px;width:30px;height:30px;border-radius:8px}#bgPanel .bghead button:hover{background:var(--cream-2)}
+#bgOpts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.bgopt{display:flex;flex-direction:column;align-items:stretch;gap:4px;background:none;padding:0;color:var(--ink);font-size:11px;text-align:center;border-radius:10px}
+.bgopt img,.bgopt .bgic{width:100%;aspect-ratio:16/9;border-radius:10px;object-fit:cover;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px;background:var(--cream-2);color:var(--navy);box-sizing:border-box}
+.bgopt .blur1{background:linear-gradient(135deg,#c9d6e6,#e9dcc6);filter:blur(.4px)}.bgopt .blur2{background:linear-gradient(135deg,#9fb3cc,#d9c4a4);color:#fff}
+.bgopt.on img,.bgopt.on .bgic{border-color:var(--saffron);box-shadow:0 0 0 2px var(--saffron)}.bgopt:hover img,.bgopt:hover .bgic{border-color:var(--navy)}
+#call.mini #bgPanel{display:none!important}
+@media(max-width:799px){#bgPanel{right:12px;left:12px;width:auto;bottom:150px}}
+#bgPanel .muted{color:var(--muted)!important}

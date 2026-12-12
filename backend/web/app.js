@@ -517,7 +517,7 @@ async function startCall(chatId, ringOthers, withVideo = true) {
     room = new LK.Room({ adaptiveStream: true, dynacast: true });
     room.on(LK.RoomEvent.TrackSubscribed, (track, pub, p) => attach(track, p, pub.source))
         .on(LK.RoomEvent.TrackUnsubscribed, (track, pub, p) => detach(track, p, pub.source))
-        .on(LK.RoomEvent.LocalTrackPublished, (pub) => pub.track?.kind === 'video' && attach(pub.track, room.localParticipant, pub.source))
+        .on(LK.RoomEvent.LocalTrackPublished, (pub) => { if (pub.track?.kind !== 'video') return; attach(pub.track, room.localParticipant, pub.source); if (pub.source === LK.Track.Source.Camera) applyBackground(); })
         .on(LK.RoomEvent.LocalTrackUnpublished, (pub) => pub.track && detach(pub.track, room.localParticipant, pub.source))
         .on(LK.RoomEvent.TrackMuted, (pub, p) => pub.source === LK.Track.Source.Camera && camTile(p).classList.remove('vid'))
         .on(LK.RoomEvent.TrackUnmuted, (pub, p) => pub.source === LK.Track.Source.Camera && pub.track && attach(pub.track, p, pub.source))
@@ -636,7 +636,7 @@ async function flip() { const pub = room.localParticipant.getTrackPublication(LK
 async function toggleShare() { try { const on = !room.localParticipant.isScreenShareEnabled; await room.localParticipant.setScreenShareEnabled(on, { audio: true }); $('shareBtn').classList.toggle('on', room.localParticipant.isScreenShareEnabled); } catch (e) { if (e.name !== 'NotAllowedError') toast('Share: ' + e.message); } }
 async function toggleHand() { handUp = !handUp; $('handBtn').classList.toggle('on', handUp); $('grid').querySelector(`.tile.cam[data-p="${room.localParticipant.identity}"] .hand`)?.classList.toggle('hidden', !handUp); await sendData({ type: 'hand', up: handUp }); }
 async function hangup() { leaving = true; saveCallState(null); if (recording) await browserRec.stop().catch(() => {}); await room?.disconnect(); endCall(); leaving = false; }
-function endCall() { exitShareFullscreen(); closePip(); $('call').classList.remove('mini'); if (callChat) socket.emit('call:left', { chatId: callChat.id }); if (callChat?.guest) { chats = chats.filter(c => !c.guest); renderChats(); } room = null; callChat = null; $('call').classList.remove('on'); document.querySelectorAll('audio[data-p]').forEach(a => a.remove()); }
+function endCall() { bgProcessor = null; $('bgPanel')?.classList.remove('on'); exitShareFullscreen(); closePip(); $('call').classList.remove('mini'); if (callChat) socket.emit('call:left', { chatId: callChat.id }); if (callChat?.guest) { chats = chats.filter(c => !c.guest); renderChats(); } room = null; callChat = null; $('call').classList.remove('on'); document.querySelectorAll('audio[data-p]').forEach(a => a.remove()); }
 
 // ---------- keep the call alive: mini window, chat while in a call, pop-out, survive refresh ----------
 let leaving = false, reconnectTries = 0;
@@ -691,7 +691,7 @@ function openCallChat() {
   document.addEventListener('pointerup', () => { d = null; });
 })();
 // Pop-out: move the call into an always-on-top floating window that stays visible when switching tabs or apps.
-const CALL_FNS = ['toggleMic', 'toggleCam', 'flip', 'toggleShare', 'toggleHand', 'toggleLayout', 'openCallInvite', 'toggleRec', 'hangup', 'togglePin', 'applyLayout', 'unlockAudio', 'openCallChat', 'expandCall'];
+const CALL_FNS = ['toggleBgPanel', 'pickBg', 'uploadBg', 'toggleMic', 'toggleCam', 'flip', 'toggleShare', 'toggleHand', 'toggleLayout', 'openCallInvite', 'toggleRec', 'hangup', 'togglePin', 'applyLayout', 'unlockAudio', 'openCallChat', 'expandCall'];
 async function popOutCall() {
   if (!room) return;
   if (pipWin) return pipWin.focus?.();
@@ -755,6 +755,78 @@ function chime() {
     g.gain.setValueAtTime(0.12, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45); setTimeout(() => ctx.close(), 800);
   } catch {}
 }
+
+// ---------- background effects: blur, themes, your own picture (runs in the browser, video never leaves the device) ----------
+const BG_KEY = 'akashwani.bg', BG_CUSTOM_KEY = 'akashwani.bg.custom';
+let bgChoice = (() => { try { return JSON.parse(localStorage.getItem(BG_KEY)) || { id: 'none' }; } catch { return { id: 'none' }; } })();
+let bgProcessor = null; const bgCache = {};
+const BG_THEMES = [['sunrise', 'Saffron sunrise'], ['night', 'Navy night'], ['mandala', 'Mandala'], ['studio', 'Warm studio'], ['forest', 'Forest'], ['ocean', 'Ocean']];
+const BG_BLURS = { blur: 6, blurmax: 16 };
+let mandalaImg = null; (() => { const i = new Image(); i.onload = () => { mandalaImg = i; Object.keys(bgCache).forEach(k => k.startsWith('mandala') && delete bgCache[k]); }; i.src = 'mandala.svg'; })();
+function drawTheme(id, W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), s = W / 1280;
+  const lin = (stops, x0 = 0, y0 = 0, x1 = 0, y1 = H) => { const g = x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; };
+  const rad = (cx, cy, r, stops) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; };
+  const dots = (n, seed, col, rMin, rMax) => { let v = seed; const rnd = () => (v = (v * 9301 + 49297) % 233280) / 233280; for (let i = 0; i < n; i++) { x.globalAlpha = 0.15 + rnd() * 0.35; x.fillStyle = col; x.beginPath(); x.arc(rnd() * W, rnd() * H, (rMin + rnd() * (rMax - rMin)) * s, 0, 7); x.fill(); } x.globalAlpha = 1; };
+  if (id === 'sunrise') { x.fillStyle = lin([[0, '#f6c66b'], [0.55, '#e8912d'], [1, '#b4532a']]); x.fillRect(0, 0, W, H); x.fillStyle = rad(W * 0.72, H * 0.62, 420 * s, [[0, 'rgba(255,244,214,.95)'], [0.35, 'rgba(255,220,150,.5)'], [1, 'rgba(255,200,120,0)']]); x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(120,50,20,.25)'; x.beginPath(); x.moveTo(0, H); x.quadraticCurveTo(W * 0.3, H * 0.72, W * 0.6, H * 0.86); x.quadraticCurveTo(W * 0.85, H * 0.95, W, H * 0.8); x.lineTo(W, H); x.fill(); }
+  else if (id === 'night') { x.fillStyle = lin([[0, '#06152a'], [1, '#123a66']]); x.fillRect(0, 0, W, H); dots(140, 7, '#fff', 0.6, 1.8); x.fillStyle = rad(W * 0.8, H * 0.2, 90 * s, [[0, 'rgba(255,248,225,.95)'], [0.5, 'rgba(255,240,200,.3)'], [1, 'rgba(255,240,200,0)']]); x.fillRect(0, 0, W, H); }
+  else if (id === 'mandala') { x.fillStyle = lin([[0, '#0f3b66'], [1, '#0a2747']], 0, 0, W, H); x.fillRect(0, 0, W, H); if (mandalaImg) { x.globalAlpha = 0.22; const m = H * 1.25; x.drawImage(mandalaImg, W * 0.62, H * 0.5 - m / 2, m, m); x.drawImage(mandalaImg, -m * 0.55, -m * 0.45, m * 0.8, m * 0.8); x.globalAlpha = 1; } x.fillStyle = 'rgba(232,145,45,.9)'; x.fillRect(0, H - 8 * s, W, 8 * s); }
+  else if (id === 'studio') { x.fillStyle = lin([[0, '#f4ece0'], [0.7, '#e9dcc6'], [0.7, '#c9a77d'], [1, '#a9835a']]); x.fillRect(0, 0, W, H); x.fillStyle = rad(W * 0.3, H * 0.2, W * 0.6, [[0, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]); x.fillRect(0, 0, W, H * 0.7); x.fillStyle = 'rgba(15,59,102,.08)'; for (let i = 0; i < 3; i++) x.fillRect(W * (0.08 + i * 0.12), H * 0.18, W * 0.08, H * 0.34); x.fillStyle = '#3d7a4a'; x.beginPath(); x.ellipse(W * 0.9, H * 0.52, 60 * s, 110 * s, 0, 0, 7); x.fill(); x.fillStyle = '#8a5a35'; x.fillRect(W * 0.87, H * 0.6, W * 0.06, H * 0.1); }
+  else if (id === 'forest') { x.fillStyle = lin([[0, '#a8d5a2'], [0.5, '#3f7d4e'], [1, '#1d3d27']]); x.fillRect(0, 0, W, H); dots(40, 3, '#fffbe0', 20, 70); x.fillStyle = 'rgba(20,50,30,.35)'; for (let i = 0; i < 9; i++) x.fillRect(W * (0.05 + i * 0.11), 0, W * 0.018, H); }
+  else if (id === 'ocean') { x.fillStyle = lin([[0, '#bfe9f2'], [0.45, '#3fa7c4'], [1, '#0d5b7c']]); x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 3 * s; for (let r = 0; r < 6; r++) { x.beginPath(); const y = H * (0.5 + r * 0.09); for (let i = 0; i <= 40; i++) x.lineTo((W / 40) * i, y + Math.sin(i * 0.8 + r) * 8 * s); x.stroke(); } }
+  return c;
+}
+function bgUrl(id, small) {
+  if (id === 'custom') return localStorage.getItem(BG_CUSTOM_KEY);
+  const k = id + (small ? ':s' : ''); return bgCache[k] ||= drawTheme(id, small ? 192 : 1280, small ? 108 : 720).toDataURL('image/jpeg', 0.88);
+}
+const bgSupported = () => !!window.LKProcessors?.supportsBackgroundProcessors?.();
+function bgOptions(ch) {
+  if (BG_BLURS[ch.id]) return { mode: 'background-blur', blurRadius: BG_BLURS[ch.id] };
+  if (ch.id !== 'none') { const url = bgUrl(ch.id); if (url) return { mode: 'virtual-background', imagePath: url }; }
+  return { mode: 'disabled' };
+}
+async function applyBackground() {
+  const track = room?.localParticipant.getTrackPublication(LK.Track.Source.Camera)?.track; if (!track) return;
+  const opts = bgOptions(bgChoice);
+  try {
+    if (opts.mode === 'disabled') { if (track.getProcessor?.()) await track.stopProcessor(); bgProcessor = null; return; }
+    if (!bgSupported()) { toast('Background effects are not supported in this browser — try Chrome, Edge or a recent Safari'); return; }
+    if (bgProcessor && track.getProcessor?.() === bgProcessor) await bgProcessor.switchTo(opts);
+    else { bgProcessor = LKProcessors.BackgroundProcessor({ ...opts, assetPaths: { tasksVisionFileSet: location.origin + '/vendor/mediapipe', modelAssetPath: location.origin + '/vendor/selfie_segmenter.tflite' } }); await track.setProcessor(bgProcessor); }
+  } catch (e) { bgProcessor = null; console.warn(e); toast('Background effect: ' + (e.message || e)); }
+}
+function renderBgPanel() {
+  const opt = (id, label, inner) => `<button class="bgopt${bgChoice.id === id ? ' on' : ''}" onclick="pickBg('${id}')" title="${label}">${inner}<span>${label}</span></button>`;
+  const custom = localStorage.getItem(BG_CUSTOM_KEY);
+  $('bgOpts').innerHTML =
+    opt('none', 'None', '<i class="bgic">⊘</i>') + opt('blur', 'Blur', '<i class="bgic blur1">◍</i>') + opt('blurmax', 'Strong blur', '<i class="bgic blur2">◍</i>') +
+    BG_THEMES.map(([id, n]) => opt(id, n, `<img src="${bgUrl(id, true)}" alt="">`)).join('') +
+    (custom ? opt('custom', 'Your picture', `<img src="${custom}" alt="">`) : '') +
+    `<button class="bgopt" onclick="this.ownerDocument.getElementById('bgFile').click()" title="Upload a picture"><i class="bgic">＋</i><span>${custom ? 'Change picture' : 'Upload picture'}</span></button>`;
+  $('bgNote').textContent = bgSupported() ? 'Only you see this panel. Effects are applied on your device.' : 'This browser cannot do background effects — try Chrome, Edge or a recent Safari.';
+}
+function toggleBgPanel(force) { const p = $('bgPanel'); const on = force ?? !p.classList.contains('on'); p.classList.toggle('on', on); $('bgBtn').classList.toggle('on', on || bgChoice.id !== 'none'); if (on) renderBgPanel(); }
+async function pickBg(id) {
+  bgChoice = { id }; localStorage.setItem(BG_KEY, JSON.stringify(bgChoice)); renderBgPanel(); $('bgBtn').classList.toggle('on', true);
+  if (!room?.localParticipant.isCameraEnabled && id !== 'none') toast('Saved — it will be used when your camera is on');
+  await applyBackground();
+}
+// Your own background picture: scaled down to 1280×720 and kept in this browser only.
+function uploadBg(input) {
+  const f = input.files?.[0]; input.value = ''; if (!f) return;
+  if (!/^image\//.test(f.type)) return toast('Pick an image file');
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const W = 1280, H = 720, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const sc = Math.max(W / img.width, H / img.height), w = img.width * sc, h = img.height * sc; x.drawImage(img, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(url);
+    try { localStorage.setItem(BG_CUSTOM_KEY, c.toDataURL('image/jpeg', 0.82)); } catch { return toast('That picture is too large to save'); }
+    if (bgProcessor && bgChoice.id === 'custom') bgProcessor = null; // force reload of the new picture
+    pickBg('custom');
+  };
+  img.onerror = () => toast('Could not read that picture'); img.src = url;
+}
+$('bgBtn')?.classList.toggle('on', bgChoice.id !== 'none');
 
 // incoming
 function showIncoming(d) {

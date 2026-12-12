@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <div id="splash"><img src="icon.svg" alt=""><div>Akashwani</div></div>
@@ -195,12 +195,16 @@
   <button id="audioUnlock" onclick="unlockAudio()">🔊 Tap to turn on call audio</button>
   <div id="grid"></div>
   <div id="callNotices"></div>
+  <div id="bgPanel"><div class="bghead"><b>Background effects</b><button onclick="toggleBgPanel(false)" title="Close">✕</button></div>
+    <div id="bgOpts"></div><div class="muted small" id="bgNote"></div>
+    <input type="file" id="bgFile" accept="image/*" class="hidden" onchange="uploadBg(this)"></div>
   <div class="controls">
     <button id="micBtn" class="on keepMini" onclick="toggleMic()">🎤<span>Mic</span></button>
     <button id="camBtn" class="on keepMini" onclick="toggleCam()">📷<span>Camera</span></button>
     <button onclick="flip()">🔄<span>Flip</span></button>
     <button id="shareBtn" class="hideMobile" onclick="toggleShare()">🖥<span>Share</span></button>
     <button id="handBtn" onclick="toggleHand()">✋<span>Hand</span></button>
+    <button id="bgBtn" onclick="toggleBgPanel()">✨<span>Effects</span></button>
     <button id="layoutBtn" onclick="toggleLayout()">▦<span>Layout</span></button>
     <button id="callChatBtn" class="keepMini" onclick="openCallChat()">💬<span>Chat</span></button>
     <button onclick="openCallInvite()">👤<span>Add</span></button>
@@ -260,7 +264,8 @@
 <div id="player"><video id="pv" controls playsinline autoplay></video><button onclick="closePlayer()">Close</button></div>
 
 <script src="livekit-client.umd.js"></script>
+<script src="vendor/lk-processors.js" defer></script>
 <script src="/socket.io/socket.io.js"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
